@@ -1,0 +1,96 @@
+@model AnalyticsModel
+@{
+    Layout = "_AdminLayout";
+    ViewBag.PageTitle = "Content analytics";
+    NopHtml.SetActiveMenuItemSystemName(AiContentStudioDefaults.MenuSystemName + ".Analytics");
+}
+
+<div class="content-header clearfix">
+    <h1 class="float-left">Content analytics <small>last @Model.Days days</small></h1>
+    <div class="float-right">
+        @foreach (var d in new[] { 7, 30, 90, 365 })
+        {
+            <a class="btn btn-sm @(Model.Days == d ? "btn-primary" : "btn-default")" href="@Url.RouteUrl(AiContentStudioDefaults.Routes.Analytics, new { days = d })">@d days</a>
+        }
+        <form method="post" asp-action="SyncAnalyticsNow" class="d-inline"><button class="btn btn-sm btn-default">Sync Google data now</button></form>
+    </div>
+</div>
+
+<section class="content">
+    <div class="container-fluid">
+        @await Html.PartialAsync("~/Plugins/Misc.AIContentStudio/Views/Admin/_StudioNav.cshtml", "Analytics")
+
+        <div class="alert alert-light">
+            Views and product clicks are counted on the site by the studio (bots excluded).
+            Search impressions, clicks and positions come from Google Search Console @(Model.SearchConsoleConfigured ? "" : "(not connected)");
+            conversions come from Google Analytics 4 @(Model.AnalyticsConfigured ? "" : "(not connected)").
+            Google data usually arrives with a 2–3 day delay. These numbers inform topic and category selection; they are not a forecast of future rankings or traffic.
+        </div>
+
+        <div class="card card-default">
+            <div class="card-header">Articles</div>
+            <div class="card-body p-0">
+                <table class="table table-bordered aics-table mb-0">
+                    <thead><tr><th>Article</th><th>Published</th><th>Views</th><th>Product clicks</th><th>Search impressions</th><th>Search clicks</th><th>CTR</th><th>Avg. position</th><th>Key events</th></tr></thead>
+                    <tbody>
+                        @foreach (var a in Model.Articles)
+                        {
+                            <tr>
+                                <td><a href="@Url.RouteUrl(AiContentStudioDefaults.Routes.ArticleEdit, new { id = a.ArticleId })">@a.Title</a></td>
+                                <td>@(a.PublishedOnUtc?.ToString("yyyy-MM-dd"))</td>
+                                <td>@a.Views</td>
+                                <td>@a.ProductClicks</td>
+                                <td>@a.Impressions</td>
+                                <td>@a.Clicks</td>
+                                <td>@(a.Impressions > 0 ? (a.Clicks * 100.0 / a.Impressions).ToString("0.0") + "%" : "–")</td>
+                                <td>@(a.AveragePosition > 0 ? a.AveragePosition.ToString("0.0") : "–")</td>
+                                <td>@a.Conversions</td>
+                            </tr>
+                        }
+                        @if (Model.Articles.Count == 0) { <tr><td colspan="9" class="aics-muted">No published articles in this period.</td></tr> }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-lg-6">
+                <div class="card card-default">
+                    <div class="card-header">By category</div>
+                    <div class="card-body p-0">
+                        <table class="table aics-table mb-0">
+                            <thead><tr><th>Category</th><th>Articles</th><th>Views</th><th>Search clicks</th><th>Product clicks</th><th>Key events</th></tr></thead>
+                            @foreach (var c in Model.Categories)
+                            {
+                                <tr><td>@c.Category</td><td>@c.Articles</td><td>@c.Views</td><td>@c.Clicks</td><td>@c.ProductClicks</td><td>@c.Conversions</td></tr>
+                            }
+                        </table>
+                    </div>
+                </div>
+                <div class="card card-default">
+                    <div class="card-header">Top search queries for studio articles</div>
+                    <div class="card-body">
+                        @if (Model.TopQueries.Count == 0) { <span class="aics-muted">No Search Console data yet.</span> }
+                        @foreach (var q in Model.TopQueries) { <span class="badge badge-light mr-1 mb-1">@q</span> }
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="card card-default">
+                    <div class="card-header">AI usage and estimated cost</div>
+                    <div class="card-body p-0">
+                        <table class="table aics-table mb-0">
+                            <thead><tr><th>Provider</th><th>Model</th><th>Task</th><th>Calls</th><th>Failed</th><th>Tokens</th><th>Est. cost</th></tr></thead>
+                            @foreach (var u in Model.Usage)
+                            {
+                                <tr><td>@u.Provider</td><td>@u.Model</td><td>@u.Task</td><td>@u.Calls</td><td>@u.Failures</td><td>@u.Tokens.ToString("N0")</td><td>$@u.Cost.ToString("0.00")</td></tr>
+                            }
+                            <tr><th colspan="6">Total</th><th>$@Model.Usage.Sum(u => u.Cost).ToString("0.00")</th></tr>
+                        </table>
+                        <div class="p-2 aics-muted">Costs are estimates from the price table in Settings; your provider invoice is authoritative.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

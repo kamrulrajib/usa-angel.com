@@ -1,0 +1,12 @@
+@model ArticleStatus
+@{
+    var css = Model switch
+    {
+        ArticleStatus.Published => "ok",
+        ArticleStatus.Scheduled or ArticleStatus.Approved => "info",
+        ArticleStatus.PendingReview => "warn",
+        ArticleStatus.Held or ArticleStatus.Failed => "bad",
+        _ => ""
+    };
+}
+<span class="aics-badge @css">@Model</span>

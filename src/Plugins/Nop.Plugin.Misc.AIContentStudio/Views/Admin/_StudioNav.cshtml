@@ -1,0 +1,33 @@
+@model string
+@{
+    var items = new[]
+    {
+        ("Dashboard", AiContentStudioDefaults.Routes.Dashboard),
+        ("Topics", AiContentStudioDefaults.Routes.Topics),
+        ("Articles", AiContentStudioDefaults.Routes.Articles),
+        ("Calendar", AiContentStudioDefaults.Routes.Calendar),
+        ("Sources", AiContentStudioDefaults.Routes.Sources),
+        ("Analytics", AiContentStudioDefaults.Routes.Analytics),
+        ("Jobs", AiContentStudioDefaults.Routes.Jobs),
+        ("Settings", AiContentStudioDefaults.Routes.Configure)
+    };
+}
+<ul class="nav nav-pills aics-nav mb-3">
+    @foreach (var (name, route) in items)
+    {
+        <li class="nav-item"><a class="nav-link @(name == Model ? "active" : "")" href="@Url.RouteUrl(route)">@name</a></li>
+    }
+</ul>
+<style>
+    .aics-nav .nav-link { padding: .35rem .8rem; }
+    .aics-badge { display:inline-block; padding:.15rem .5rem; border-radius:.25rem; font-size:.8rem; background:#e9ecef; }
+    .aics-badge.ok { background:#d4edda; color:#155724; }
+    .aics-badge.warn { background:#fff3cd; color:#856404; }
+    .aics-badge.bad { background:#f8d7da; color:#721c24; }
+    .aics-badge.info { background:#d1ecf1; color:#0c5460; }
+    .aics-stat { font-size:1.8rem; font-weight:600; line-height:1.1; }
+    .aics-muted { color:#6c757d; font-size:.85rem; }
+    .aics-table td, .aics-table th { vertical-align: middle; }
+    .aics-preview { border:1px solid #dee2e6; padding:1rem 1.5rem; max-height:700px; overflow:auto; background:#fff; }
+    .aics-preview img { max-width:100%; height:auto; }
+</style>

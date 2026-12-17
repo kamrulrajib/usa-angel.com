@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Authors>USA Angel</Authors>
+    <OutputPath>$(SolutionDir)\Presentation\Nop.Web\Plugins\Misc.AIContentStudio</OutputPath>
+    <OutDir>$(OutputPath)</OutDir>
+    <!-- no NuGet packages beyond what Nop.Web already ships, so nothing extra to copy -->
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Remove="plugin.json" />
+    <Content Include="plugin.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Views\**\*.cshtml" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Content\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(SolutionDir)\Presentation\Nop.Web\Nop.Web.csproj" />
+    <!-- Optional dependency: news publishing uses the News plugin (news is a plugin in nopCommerce 5.00).
+         Private=false: the News plugin's own assembly is used at runtime, never a copy. -->
+    <ProjectReference Include="$(SolutionDir)\Plugins\Nop.Plugin.Misc.News\Nop.Plugin.Misc.News.csproj">
+      <Private>false</Private>
+    </ProjectReference>
+    <ClearPluginAssemblies Include="$(SolutionDir)\Build\ClearPluginAssemblies.proj" />
+  </ItemGroup>
+
+  <Target Name="NopTarget" AfterTargets="Build">
+    <MSBuild Projects="@(ClearPluginAssemblies)" Properties="PluginPath=$(OutDir)" Targets="NopClear" />
+  </Target>
+
+</Project>

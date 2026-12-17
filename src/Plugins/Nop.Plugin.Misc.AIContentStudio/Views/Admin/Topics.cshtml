@@ -1,0 +1,111 @@
+@model TopicListModel
+@{
+    Layout = "_AdminLayout";
+    ViewBag.PageTitle = "Topic research";
+    NopHtml.SetActiveMenuItemSystemName(AiContentStudioDefaults.MenuSystemName + ".Topics");
+    var types = Enum.GetValues<ContentType>();
+}
+
+<div class="content-header clearfix">
+    <h1 class="float-left">Topic research</h1>
+</div>
+
+<section class="content">
+    <div class="container-fluid">
+        @await Html.PartialAsync("~/Plugins/Misc.AIContentStudio/Views/Admin/_StudioNav.cshtml", "Topics")
+
+        <div class="row">
+            <div class="col-lg-6">
+                <div class="card card-default">
+                    <div class="card-header">Research new topics now</div>
+                    <div class="card-body">
+                        <form method="post" asp-action="DiscoverTopics" class="form-inline">
+                            <select name="type" class="form-control mr-2">@foreach (var t in types) { <option value="@((int)t)">@t</option> }</select>
+                            <select name="categoryId" class="form-control mr-2" style="max-width:280px">@foreach (var c in Model.Categories) { <option value="@c.Value">@c.Text</option> }</select>
+                            <input type="number" name="count" value="8" min="3" max="20" class="form-control mr-2" style="width:80px" />
+                            <button type="submit" class="btn btn-primary"><i class="fas fa-magnifying-glass"></i> Research</button>
+                        </form>
+                        <div class="aics-muted mt-2">Uses the live category list, approved feeds and Search Console queries. Runs in the background.</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="card card-default">
+                    <div class="card-header">Add your own topic</div>
+                    <div class="card-body">
+                        <form method="post" asp-action="TopicCreate">
+                            <div class="form-row">
+                                <div class="col-md-7 mb-2"><input name="title" class="form-control" placeholder="Working title" required /></div>
+                                <div class="col-md-5 mb-2"><select name="type" class="form-control">@foreach (var t in types) { <option value="@((int)t)">@t</option> }</select></div>
+                                <div class="col-md-7 mb-2"><select name="categoryId" class="form-control">@foreach (var c in Model.Categories) { <option value="@c.Value">@c.Text</option> }</select></div>
+                                <div class="col-md-5 mb-2"><input name="primaryKeyword" class="form-control" placeholder="Primary keyword" /></div>
+                                <div class="col-md-12 mb-2"><input name="angle" class="form-control" placeholder="Angle: what should make this piece useful?" /></div>
+                            </div>
+                            <button type="submit" class="btn btn-primary">Add topic</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card card-default">
+            <div class="card-header">
+                <form method="get" class="form-inline">
+                    <select name="status" class="form-control mr-2">
+                        <option value="">All statuses</option>
+                        @foreach (var s in Enum.GetValues<TopicStatus>()) { <option value="@((int)s)" selected="@(Model.Status == s)">@s</option> }
+                    </select>
+                    <select name="type" class="form-control mr-2">
+                        <option value="">All types</option>
+                        @foreach (var t in types) { <option value="@((int)t)" selected="@(Model.Type == t)">@t</option> }
+                    </select>
+                    <button type="submit" class="btn btn-default">Filter</button>
+                </form>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-bordered aics-table mb-0">
+                    <thead><tr><th>Topic</th><th>Type</th><th>Category</th><th title="Relevance to USA Angel">Relevance</th><th title="Estimated search interest">Interest</th><th>Origin</th><th>Status</th><th style="width:260px"></th></tr></thead>
+                    <tbody>
+                        @foreach (var t in Model.Topics)
+                        {
+                            <tr>
+                                <td><strong>@t.Title</strong>
+                                    <div class="aics-muted">@t.Angle</div>
+                                    @if (!string.IsNullOrEmpty(t.PrimaryKeyword)) { <div class="aics-muted">Keyword: @t.PrimaryKeyword · @t.SearchIntent</div> }
+                                    @if (!string.IsNullOrEmpty(t.Rationale)) { <details class="aics-muted"><summary>Why</summary>@t.Rationale</details> }
+                                </td>
+                                <td>@t.ContentType</td>
+                                <td>@(Model.CategoryNames.TryGetValue(t.CategoryId, out var cn) ? cn : "General")</td>
+                                <td><span class="aics-badge @(t.RelevanceScore >= 70 ? "ok" : t.RelevanceScore >= 50 ? "warn" : "bad")">@t.RelevanceScore</span></td>
+                                <td>@t.InterestScore</td>
+                                <td>@t.Origin</td>
+                                <td>@t.Status @if (!string.IsNullOrEmpty(t.RejectionReason)) { <div class="aics-muted">@t.RejectionReason</div> }</td>
+                                <td>
+                                    @if (t.Status == TopicStatus.Discovered || t.Status == TopicStatus.Rejected)
+                                    {
+                                        <form method="post" asp-action="TopicDecision" class="d-inline"><input type="hidden" name="id" value="@t.Id" /><button name="decision" value="approve" class="btn btn-sm btn-success">Approve</button></form>
+                                    }
+                                    @if (t.Status == TopicStatus.Discovered || t.Status == TopicStatus.Approved)
+                                    {
+                                        <form method="post" asp-action="TopicDecision" class="d-inline"><input type="hidden" name="id" value="@t.Id" /><input type="hidden" name="reason" value="Rejected by editor" /><button name="decision" value="reject" class="btn btn-sm btn-default">Reject</button></form>
+                                    }
+                                    @if (t.Status == TopicStatus.Approved || t.Status == TopicStatus.Discovered)
+                                    {
+                                        <form method="post" asp-action="GenerateFromTopic" class="d-inline"><input type="hidden" name="id" value="@t.Id" /><button class="btn btn-sm btn-primary">Write now</button></form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                        @if (Model.Topics.TotalCount == 0) { <tr><td colspan="8" class="aics-muted">No topics yet. Use "Research new topics now" above.</td></tr> }
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer">
+                @for (var p = 1; p <= Model.Topics.TotalPages && p <= 30; p++)
+                {
+                    <a class="btn btn-sm @(p == Model.Topics.PageIndex + 1 ? "btn-primary" : "btn-default")" href="@Url.RouteUrl(AiContentStudioDefaults.Routes.Topics, new { status = (int?)Model.Status, type = (int?)Model.Type, page = p })">@p</a>
+                }
+            </div>
+        </div>
+    </div>
+</section>

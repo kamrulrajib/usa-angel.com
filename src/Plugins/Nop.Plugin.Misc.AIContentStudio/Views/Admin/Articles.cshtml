@@ -1,0 +1,67 @@
+@model ArticleListModel
+@{
+    Layout = "_AdminLayout";
+    ViewBag.PageTitle = "Blog & News studio";
+    NopHtml.SetActiveMenuItemSystemName(AiContentStudioDefaults.MenuSystemName + ".Articles");
+}
+
+<div class="content-header clearfix">
+    <h1 class="float-left">Blog & News studio</h1>
+    <div class="float-right">
+        <a class="btn btn-primary" href="@Url.RouteUrl(AiContentStudioDefaults.Routes.Topics)"><i class="fas fa-square-plus"></i> New article from a topic</a>
+    </div>
+</div>
+
+<section class="content">
+    <div class="container-fluid">
+        @await Html.PartialAsync("~/Plugins/Misc.AIContentStudio/Views/Admin/_StudioNav.cshtml", "Articles")
+
+        <ul class="nav nav-tabs mb-0">
+            <li class="nav-item"><a class="nav-link @(Model.News == null ? "active" : "")" href="@Url.RouteUrl(AiContentStudioDefaults.Routes.Articles, new { status = (int?)Model.Status })">All</a></li>
+            <li class="nav-item"><a class="nav-link @(Model.News == false ? "active" : "")" href="@Url.RouteUrl(AiContentStudioDefaults.Routes.Articles, new { news = false, status = (int?)Model.Status })">Blog studio</a></li>
+            <li class="nav-item"><a class="nav-link @(Model.News == true ? "active" : "")" href="@Url.RouteUrl(AiContentStudioDefaults.Routes.Articles, new { news = true, status = (int?)Model.Status })">News studio</a></li>
+        </ul>
+
+        <div class="card card-default">
+            <div class="card-header">
+                <form method="get" class="form-inline">
+                    @if (Model.News.HasValue) { <input type="hidden" name="news" value="@Model.News.Value.ToString().ToLowerInvariant()" /> }
+                    <select name="status" class="form-control mr-2">
+                        <option value="">All statuses</option>
+                        @foreach (var s in Enum.GetValues<ArticleStatus>()) { <option value="@((int)s)" selected="@(Model.Status == s)">@s</option> }
+                    </select>
+                    <input name="search" value="@Model.Search" class="form-control mr-2" placeholder="Title or keyword" />
+                    <button type="submit" class="btn btn-default">Filter</button>
+                </form>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-bordered aics-table mb-0">
+                    <thead><tr><th>Title</th><th>Type</th><th>Category</th><th>Status</th><th title="Quality / fact-check / originality / SEO">Scores</th><th>Scheduled / published</th><th>Cost</th></tr></thead>
+                    <tbody>
+                        @foreach (var a in Model.Articles)
+                        {
+                            <tr>
+                                <td><a href="@Url.RouteUrl(AiContentStudioDefaults.Routes.ArticleEdit, new { id = a.Id })"><strong>@(a.Title ?? "(untitled)")</strong></a>
+                                    @if (!string.IsNullOrEmpty(a.HoldReason)) { <div class="aics-muted text-danger">@a.HoldReason</div> }</td>
+                                <td>@a.ContentType</td>
+                                <td>@(Model.CategoryNames.TryGetValue(a.CategoryId, out var cn) ? cn : "General")</td>
+                                <td>@await Html.PartialAsync("~/Plugins/Misc.AIContentStudio/Views/Admin/_StatusBadge.cshtml", a.Status)</td>
+                                <td><span title="Quality">@a.QualityScore</span> / <span title="Fact-check">@a.FactCheckScore</span> / <span title="Originality">@a.OriginalityScore</span> / <span title="SEO">@a.SeoScore</span>
+                                    @if (a.PassedValidation) { <i class="fas fa-check text-success" title="Passed all checks"></i> }</td>
+                                <td>@Model.FormatLocal(a.PublishedOnUtc ?? a.ScheduledForUtc)</td>
+                                <td>$@a.GenerationCostUsd.ToString("0.00")</td>
+                            </tr>
+                        }
+                        @if (Model.Articles.TotalCount == 0) { <tr><td colspan="7" class="aics-muted">No articles match.</td></tr> }
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer">
+                @for (var p = 1; p <= Model.Articles.TotalPages && p <= 30; p++)
+                {
+                    <a class="btn btn-sm @(p == Model.Articles.PageIndex + 1 ? "btn-primary" : "btn-default")" href="@Url.RouteUrl(AiContentStudioDefaults.Routes.Articles, new { news = Model.News, status = (int?)Model.Status, search = Model.Search, page = p })">@p</a>
+                }
+            </div>
+        </div>
+    </div>
+</section>

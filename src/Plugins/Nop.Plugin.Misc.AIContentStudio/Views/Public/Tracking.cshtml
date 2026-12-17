@@ -1,0 +1,15 @@
+@model int
+<script>
+(function () {
+    var url = '@Url.RouteUrl(Nop.Plugin.Misc.AIContentStudio.AiContentStudioDefaults.Routes.Track)';
+    function send(type, product) {
+        var body = new URLSearchParams({ a: '@Model', t: type, p: product || '' });
+        if (navigator.sendBeacon) { navigator.sendBeacon(url, body); } else { fetch(url, { method: 'POST', body: body, keepalive: true }); }
+    }
+    send('view');
+    document.addEventListener('click', function (e) {
+        var el = e.target.closest ? e.target.closest('[data-aics-product]') : null;
+        if (el) { send('product', el.getAttribute('data-aics-product')); }
+    }, true);
+})();
+</script>

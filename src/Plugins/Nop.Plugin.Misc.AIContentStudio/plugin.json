@@ -1,0 +1,11 @@
+{
+  "Group": "Misc",
+  "FriendlyName": "AI Content Studio (Blog & News automation)",
+  "SystemName": "Misc.AIContentStudio",
+  "Version": "1.0.0",
+  "SupportedVersions": [ "5.00" ],
+  "Author": "USA Angel",
+  "DisplayOrder": 10,
+  "FileName": "Nop.Plugin.Misc.AIContentStudio.dll",
+  "Description": "Researches topics from the live catalog, generates sourced and validated blog posts and news articles with OpenAI or Google Gemini, and publishes them on a configurable calendar through the built-in blog and the News plugin."
+}

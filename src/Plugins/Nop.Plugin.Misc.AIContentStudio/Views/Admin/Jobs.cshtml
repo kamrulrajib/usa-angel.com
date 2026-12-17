@@ -1,0 +1,100 @@
+@model JobsModel
+@{
+    Layout = "_AdminLayout";
+    ViewBag.PageTitle = "Jobs & logs";
+    NopHtml.SetActiveMenuItemSystemName(AiContentStudioDefaults.MenuSystemName + ".Jobs");
+}
+
+<div class="content-header clearfix">
+    <h1 class="float-left">Background jobs & logs</h1>
+</div>
+
+<section class="content">
+    <div class="container-fluid">
+        @await Html.PartialAsync("~/Plugins/Misc.AIContentStudio/Views/Admin/_StudioNav.cshtml", "Jobs")
+
+        <div class="card card-default">
+            <div class="card-header">
+                <form method="get" class="form-inline">
+                    <select name="status" class="form-control mr-2">
+                        <option value="">All jobs</option>
+                        @foreach (var s in Enum.GetValues<JobStatus>()) { <option value="@((int)s)" selected="@(Model.Status == s)">@s</option> }
+                    </select>
+                    <button class="btn btn-default">Filter</button>
+                </form>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-bordered aics-table mb-0">
+                    <thead><tr><th>#</th><th>Job</th><th>Status</th><th>Attempts</th><th>Run after (UTC)</th><th>Started / finished (UTC)</th><th>Worker</th><th>Last error</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var j in Model.Jobs)
+                        {
+                            <tr>
+                                <td>@j.Id</td>
+                                <td>@j.JobType @if (j.ArticleId > 0) { <a href="@Url.RouteUrl(AiContentStudioDefaults.Routes.ArticleEdit, new { id = j.ArticleId })">article #@j.ArticleId</a> }<div class="aics-muted">@j.DedupKey · priority @j.Priority</div></td>
+                                <td><span class="aics-badge @(j.Status switch { JobStatus.Succeeded => "ok", JobStatus.Failed or JobStatus.DeadLetter => "bad", JobStatus.Running => "info", _ => "warn" })">@j.Status</span></td>
+                                <td>@j.Attempts / @j.MaxAttempts</td>
+                                <td>@j.RunAfterUtc.ToString("yyyy-MM-dd HH:mm")</td>
+                                <td>@(j.StartedOnUtc?.ToString("MM-dd HH:mm:ss")) – @(j.CompletedOnUtc?.ToString("MM-dd HH:mm:ss"))</td>
+                                <td class="aics-muted">@j.LockedBy</td>
+                                <td class="aics-muted" style="max-width:360px">@j.LastError</td>
+                                <td style="white-space:nowrap">
+                                    <form method="post" asp-action="JobCommand" class="d-inline">
+                                        <input type="hidden" name="id" value="@j.Id" />
+                                        @if (j.Status is JobStatus.Failed or JobStatus.DeadLetter or JobStatus.Cancelled)
+                                        {
+                                            <button name="command" value="retry" class="btn btn-sm btn-default">Retry</button>
+                                        }
+                                        @if (j.Status is JobStatus.Queued or JobStatus.Failed)
+                                        {
+                                            <button name="command" value="cancel" class="btn btn-sm btn-default">Cancel</button>
+                                        }
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                        @if (Model.Jobs.TotalCount == 0) { <tr><td colspan="9" class="aics-muted">No jobs.</td></tr> }
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer">
+                @for (var p = 1; p <= Model.Jobs.TotalPages && p <= 30; p++)
+                {
+                    <a class="btn btn-sm @(p == Model.Jobs.PageIndex + 1 ? "btn-primary" : "btn-default")" href="@Url.RouteUrl(AiContentStudioDefaults.Routes.Jobs, new { status = (int?)Model.Status, page = p })">@p</a>
+                }
+            </div>
+        </div>
+
+        <div class="card card-default">
+            <div class="card-header">
+                <form method="get" class="form-inline">
+                    <span class="mr-2">Automation log (latest 100)</span>
+                    <select name="minLevel" class="form-control form-control-sm mr-2">
+                        <option value="">All levels</option>
+                        @foreach (var l in Enum.GetValues<LogLevelType>()) { <option value="@((int)l)" selected="@(Model.MinLevel == l)">@l and above</option> }
+                    </select>
+                    <button class="btn btn-sm btn-default">Filter</button>
+                </form>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-bordered aics-table mb-0">
+                    <thead><tr><th>Time (UTC)</th><th>Level</th><th>Area</th><th>Message</th></tr></thead>
+                    <tbody>
+                        @foreach (var l in Model.Logs)
+                        {
+                            <tr>
+                                <td style="white-space:nowrap">@l.CreatedOnUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                                <td><span class="aics-badge @(l.Level >= LogLevelType.Error ? "bad" : l.Level == LogLevelType.Warning ? "warn" : "info")">@l.Level</span></td>
+                                <td>@l.Category</td>
+                                <td>@l.Message
+                                    @if (l.ArticleId > 0) { <a href="@Url.RouteUrl(AiContentStudioDefaults.Routes.ArticleEdit, new { id = l.ArticleId })">article #@l.ArticleId</a> }
+                                    @if (!string.IsNullOrEmpty(l.Details)) { <details><summary class="aics-muted">details</summary><pre style="white-space:pre-wrap;font-size:11px">@l.Details</pre></details> }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
