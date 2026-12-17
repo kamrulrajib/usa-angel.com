@@ -1,0 +1,164 @@
+@model DashboardModel
+@{
+    Layout = "_AdminLayout";
+    ViewBag.PageTitle = "AI Content Studio";
+    NopHtml.SetActiveMenuItemSystemName(AiContentStudioDefaults.MenuSystemName + ".Dashboard");
+    var monthPct = Model.MonthlyBudget > 0 ? (int)Math.Min(100, Model.SpendThisMonth * 100 / Model.MonthlyBudget) : 0;
+}
+
+<div class="content-header clearfix">
+    <h1 class="float-left">AI Content Studio</h1>
+    <div class="float-right">
+        <form method="post" asp-action="Automation" class="d-inline">
+            @if (!Model.AutomationEnabled)
+            {
+                <button type="submit" name="command" value="start" class="btn btn-success"><i class="fas fa-play"></i> Start automation</button>
+            }
+            else if (Model.AutomationPaused)
+            {
+                <button type="submit" name="command" value="resume" class="btn btn-success"><i class="fas fa-play"></i> Resume</button>
+                <button type="submit" name="command" value="stop" class="btn btn-danger"><i class="fas fa-stop"></i> Stop</button>
+            }
+            else
+            {
+                <button type="submit" name="command" value="pause" class="btn btn-warning"><i class="fas fa-pause"></i> Pause</button>
+                <button type="submit" name="command" value="stop" class="btn btn-danger"><i class="fas fa-stop"></i> Stop</button>
+            }
+        </form>
+    </div>
+</div>
+
+<section class="content">
+    <div class="container-fluid">
+        @await Html.PartialAsync("~/Plugins/Misc.AIContentStudio/Views/Admin/_StudioNav.cshtml", "Dashboard")
+
+        @if (!Model.ProviderConfigured)
+        {
+            <div class="alert alert-warning">No AI provider is configured yet. Add an OpenAI and/or Gemini API key in <a href="@Url.RouteUrl(AiContentStudioDefaults.Routes.Configure)">Settings</a>.</div>
+        }
+        @if (!Model.NewsPluginAvailable)
+        {
+            <div class="alert alert-info">The nopCommerce News plugin (Misc.News) is not installed, so news articles cannot be published. Blog publishing works normally.</div>
+        }
+
+        <div class="row">
+            <div class="col-md-3">
+                <div class="card card-default"><div class="card-body">
+                    <div class="aics-muted">Automation</div>
+                    <div class="aics-stat">@(!Model.AutomationEnabled ? "Off" : Model.AutomationPaused ? "Paused" : "Running")</div>
+                    <div class="aics-muted">Mode: @(Model.Mode == PublishingMode.Autonomous ? "Fully autonomous" : "Review & approval")</div>
+                </div></div>
+            </div>
+            <div class="col-md-3">
+                <div class="card card-default"><div class="card-body">
+                    <div class="aics-muted">Waiting for you</div>
+                    <div class="aics-stat">@(Model.Count(false, ArticleStatus.PendingReview) + Model.Count(true, ArticleStatus.PendingReview) + Model.Count(false, ArticleStatus.Held) + Model.Count(true, ArticleStatus.Held))</div>
+                    <div class="aics-muted">articles to review · @Model.TopicsAwaitingApproval topics to approve</div>
+                </div></div>
+            </div>
+            <div class="col-md-3">
+                <div class="card card-default"><div class="card-body">
+                    <div class="aics-muted">AI spend this month (estimated)</div>
+                    <div class="aics-stat">$@Model.SpendThisMonth.ToString("0.00")</div>
+                    <div class="progress" style="height:6px"><div class="progress-bar @(monthPct > 85 ? "bg-danger" : "")" style="width:@monthPct%"></div></div>
+                    <div class="aics-muted">of $@Model.MonthlyBudget.ToString("0") · today $@Model.SpendToday.ToString("0.00") of $@Model.DailyBudget.ToString("0")</div>
+                </div></div>
+            </div>
+            <div class="col-md-3">
+                <div class="card card-default"><div class="card-body">
+                    <div class="aics-muted">Background jobs</div>
+                    <div class="aics-stat">@Model.JobCounts.GetValueOrDefault(JobStatus.Queued) <small class="aics-muted">queued</small></div>
+                    <div class="aics-muted">@Model.JobCounts.GetValueOrDefault(JobStatus.Running) running ·
+                        <a href="@Url.RouteUrl(AiContentStudioDefaults.Routes.Jobs, new { status = (int)JobStatus.DeadLetter })">@(Model.JobCounts.GetValueOrDefault(JobStatus.DeadLetter) + Model.JobCounts.GetValueOrDefault(JobStatus.Failed)) failed</a></div>
+                </div></div>
+            </div>
+        </div>
+
+        <div class="card card-default">
+            <div class="card-header">Content</div>
+            <div class="card-body p-0">
+                <table class="table table-bordered aics-table mb-0">
+                    <thead><tr><th></th><th>Drafts</th><th>Pending review</th><th>Held</th><th>Scheduled / approved</th><th>Published</th><th>Archived</th></tr></thead>
+                    <tbody>
+                        @foreach (var news in new[] { false, true })
+                        {
+                            <tr>
+                                <th>@(news ? "News articles" : "Blog posts & guides")</th>
+                                <td>@(Model.Count(news, ArticleStatus.Draft) + Model.Count(news, ArticleStatus.Generating))</td>
+                                <td>@Model.Count(news, ArticleStatus.PendingReview)</td>
+                                <td>@Model.Count(news, ArticleStatus.Held)</td>
+                                <td>@(Model.Count(news, ArticleStatus.Scheduled) + Model.Count(news, ArticleStatus.Approved))</td>
+                                <td>@Model.Count(news, ArticleStatus.Published)</td>
+                                <td>@Model.Count(news, ArticleStatus.Archived)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <div class="p-2 aics-muted">The site has @Model.TotalBlogPostsOnSite blog posts in total (including posts not written by the studio).</div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-lg-6">
+                <div class="card card-default">
+                    <div class="card-header">Needs review</div>
+                    <div class="card-body p-0">
+                        <table class="table aics-table mb-0">
+                            @foreach (var a in Model.PendingArticles)
+                            {
+                                <tr>
+                                    <td><a href="@Url.RouteUrl(AiContentStudioDefaults.Routes.ArticleEdit, new { id = a.Id })">@a.Title</a>
+                                        @if (!string.IsNullOrEmpty(a.HoldReason)) { <div class="aics-muted">@a.HoldReason</div> }</td>
+                                    <td>@await Html.PartialAsync("~/Plugins/Misc.AIContentStudio/Views/Admin/_StatusBadge.cshtml", a.Status)</td>
+                                </tr>
+                            }
+                            @if (Model.PendingArticles.Count == 0) { <tr><td class="aics-muted">Nothing waiting.</td></tr> }
+                        </table>
+                    </div>
+                </div>
+                <div class="card card-default">
+                    <div class="card-header">Coming up</div>
+                    <div class="card-body p-0">
+                        <table class="table aics-table mb-0">
+                            @foreach (var s in Model.UpcomingSlots)
+                            {
+                                <tr><td>@Model.FormatLocal(s.PlannedForUtc)</td><td>@s.ContentType</td><td>@s.Status</td>
+                                    <td>@if (s.ArticleId > 0) { <a href="@Url.RouteUrl(AiContentStudioDefaults.Routes.ArticleEdit, new { id = s.ArticleId })">article</a> }</td></tr>
+                            }
+                            @if (Model.UpcomingSlots.Count == 0) { <tr><td class="aics-muted">No slots planned. Start automation or plan the calendar.</td></tr> }
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="card card-default">
+                    <div class="card-header">Top articles (30 days)</div>
+                    <div class="card-body p-0">
+                        <table class="table aics-table mb-0">
+                            <thead><tr><th>Article</th><th>Views</th><th>Search clicks</th><th>Product clicks</th></tr></thead>
+                            @foreach (var a in Model.TopArticles)
+                            {
+                                <tr><td><a href="@Url.RouteUrl(AiContentStudioDefaults.Routes.ArticleEdit, new { id = a.ArticleId })">@a.Title</a></td><td>@a.Views</td><td>@a.Clicks</td><td>@a.ProductClicks</td></tr>
+                            }
+                        </table>
+                    </div>
+                </div>
+                <div class="card card-default">
+                    <div class="card-header">Recent activity</div>
+                    <div class="card-body p-0">
+                        <table class="table aics-table mb-0">
+                            @foreach (var a in Model.RecentActivity)
+                            {
+                                <tr><td>@Model.FormatLocal(a.CreatedOnUtc)</td><td>@a.Action</td><td>@a.EntityName #@a.EntityId</td><td>@(a.CustomerId == 0 ? "automation" : $"customer #{a.CustomerId}")</td></tr>
+                            }
+                            @foreach (var l in Model.RecentLogs.Take(8))
+                            {
+                                <tr><td>@Model.FormatLocal(l.CreatedOnUtc)</td><td>@l.Level</td><td colspan="2">@l.Category: @l.Message</td></tr>
+                            }
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

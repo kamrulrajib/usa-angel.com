@@ -1,0 +1,247 @@
+@model ConfigurationModel
+@{
+    Layout = "_AdminLayout";
+    ViewBag.PageTitle = "AI Content Studio settings";
+    NopHtml.SetActiveMenuItemSystemName(AiContentStudioDefaults.MenuSystemName + ".Configure");
+    var providers = Html.GetEnumSelectList<AiProviderType>();
+}
+
+
+<form method="post" asp-action="Configure" autocomplete="off">
+    <div class="content-header clearfix">
+        <h1 class="float-left">AI Content Studio settings</h1>
+        <div class="float-right">
+            <button type="submit" class="btn btn-primary"><i class="far fa-floppy-disk"></i> Save</button>
+        </div>
+    </div>
+
+    <section class="content">
+        <div class="container-fluid">
+            @await Html.PartialAsync("~/Plugins/Misc.AIContentStudio/Views/Admin/_StudioNav.cshtml", "Configure")
+
+            <div class="alert alert-light">
+                API keys are encrypted with the store's encryption key and are never shown again or sent to the browser. Leave a key field empty to keep the saved key.
+                Automation is started and stopped from the <a href="@Url.RouteUrl(AiContentStudioDefaults.Routes.Dashboard)">dashboard</a>.
+            </div>
+
+            <!-- providers -->
+            <div class="card card-default">
+                <div class="card-header">AI providers</div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-lg-6">
+                            <h5>OpenAI <span class="aics-badge @(Model.OpenAiKeySaved ? "ok" : "warn")">@(Model.OpenAiKeySaved ? "key saved" : "no key")</span></h5>
+                            <div class="form-group"><label>API key</label><input asp-for="OpenAiApiKey" type="password" class="form-control" autocomplete="new-password" placeholder="@(Model.OpenAiKeySaved ? "•••••••• (saved)" : "sk-...")" />
+                                @if (Model.OpenAiKeySaved) { <label class="aics-muted"><input asp-for="ClearOpenAiApiKey" /> remove saved key</label> }</div>
+                            <div class="form-row">
+                                <div class="form-group col-md-12"><label>API base URL</label><input asp-for="Settings.OpenAiBaseUrl" class="form-control" /></div>
+                                <div class="form-group col-md-4"><label>Writing model</label><input asp-for="Settings.OpenAiTextModel" class="form-control" /></div>
+                                <div class="form-group col-md-4"><label>Fast model</label><input asp-for="Settings.OpenAiFastModel" class="form-control" /></div>
+                                <div class="form-group col-md-4"><label>Image model</label><input asp-for="Settings.OpenAiImageModel" class="form-control" /></div>
+                            </div>
+                        </div>
+                        <div class="col-lg-6">
+                            <h5>Google Gemini <span class="aics-badge @(Model.GeminiKeySaved ? "ok" : "warn")">@(Model.GeminiKeySaved ? "key saved" : "no key")</span></h5>
+                            <div class="form-group"><label>API key</label><input asp-for="GeminiApiKey" type="password" class="form-control" autocomplete="new-password" placeholder="@(Model.GeminiKeySaved ? "•••••••• (saved)" : "AIza...")" />
+                                @if (Model.GeminiKeySaved) { <label class="aics-muted"><input asp-for="ClearGeminiApiKey" /> remove saved key</label> }</div>
+                            <div class="form-row">
+                                <div class="form-group col-md-12"><label>API base URL</label><input asp-for="Settings.GeminiBaseUrl" class="form-control" /></div>
+                                <div class="form-group col-md-4"><label>Writing model</label><input asp-for="Settings.GeminiTextModel" class="form-control" /></div>
+                                <div class="form-group col-md-4"><label>Fast model</label><input asp-for="Settings.GeminiFastModel" class="form-control" /></div>
+                                <div class="form-group col-md-4"><label>Image model</label><input asp-for="Settings.GeminiImageModel" class="form-control" /></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="aics-muted mb-3">Model names change often; check them against your provider's current model list. Use "Test" after saving.</div>
+
+                    <h5>Which provider does what</h5>
+                    <div class="form-row">
+                        <div class="form-group col-md-2"><label>Research</label><select asp-for="Settings.ResearchProvider" asp-items="providers" class="form-control"></select></div>
+                        <div class="form-group col-md-2"><label>Writing</label><select asp-for="Settings.WritingProvider" asp-items="providers" class="form-control"></select></div>
+                        <div class="form-group col-md-2"><label>Editing</label><select asp-for="Settings.EditingProvider" asp-items="providers" class="form-control"></select></div>
+                        <div class="form-group col-md-2"><label>SEO</label><select asp-for="Settings.SeoProvider" asp-items="providers" class="form-control"></select></div>
+                        <div class="form-group col-md-2"><label>Evaluation</label><select asp-for="Settings.EvaluationProvider" asp-items="providers" class="form-control"></select></div>
+                        <div class="form-group col-md-2"><label>Images</label><select asp-for="Settings.ImageProvider" asp-items="providers" class="form-control"></select></div>
+                    </div>
+                    <div class="aics-muted mb-2">Using a different provider for evaluation than for writing gives a more independent fact-check.</div>
+                    <div class="form-row">
+                        <div class="form-group col-md-3"><label><input asp-for="Settings.EnableProviderFallback" /> Fall back to the other provider on failure</label></div>
+                        <div class="form-group col-md-3"><label><input asp-for="Settings.UseGeminiSearchGrounding" /> Gemini: use Google Search grounding for research</label></div>
+                        <div class="form-group col-md-3"><label><input asp-for="Settings.UseOpenAiWebSearch" /> OpenAI: use web search for research</label></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col-md-3"><label>Request timeout (seconds)</label><input asp-for="Settings.RequestTimeoutSeconds" class="form-control" /></div>
+                        <div class="form-group col-md-3"><label>Retries per call</label><input asp-for="Settings.MaxRetries" class="form-control" /></div>
+                        <div class="form-group col-md-3"><label>Max output tokens per call</label><input asp-for="Settings.MaxOutputTokensPerCall" class="form-control" /></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- budget -->
+            <div class="card card-default">
+                <div class="card-header">Spending limits</div>
+                <div class="card-body">
+                    <div class="form-row">
+                        <div class="form-group col-md-3"><label>Monthly budget (USD)</label><input asp-for="Settings.MonthlyBudgetUsd" class="form-control" /></div>
+                        <div class="form-group col-md-3"><label>Daily budget (USD)</label><input asp-for="Settings.DailyBudgetUsd" class="form-control" /></div>
+                        <div class="form-group col-md-3"><label>Max per article (USD)</label><input asp-for="Settings.MaxCostPerArticleUsd" class="form-control" /></div>
+                    </div>
+                    <div class="form-group">
+                        <label>Price table (one per line: model=input $/1M tokens, output $/1M tokens[, $ per image])</label>
+                        <textarea asp-for="Settings.ModelPricing" class="form-control" rows="6" style="font-family:monospace;font-size:12px"></textarea>
+                        <div class="aics-muted">Used to estimate spend and enforce the limits. Keep it in line with your providers' current price lists; unknown models are counted at the highest listed price.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- automation -->
+            <div class="card card-default">
+                <div class="card-header">Automation</div>
+                <div class="card-body">
+                    <div class="form-group">
+                        <label>Publishing mode</label>
+                        <select asp-for="Settings.PublishingMode" asp-items="Html.GetEnumSelectList<PublishingMode>()" class="form-control" style="max-width:360px"></select>
+                        <div class="aics-muted">Review & approval: every article waits for an editor. Fully autonomous: articles that pass every check are published on schedule; anything that fails fact-checking, source, quality or originality checks is always held for review.</div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col-md-2"><label><input asp-for="Settings.AutoResearch" /> Research topics</label></div>
+                        <div class="form-group col-md-2"><label><input asp-for="Settings.RequireTopicApproval" /> Topics need approval</label></div>
+                        <div class="form-group col-md-2"><label><input asp-for="Settings.AutoGenerate" /> Write articles</label></div>
+                        <div class="form-group col-md-2"><label><input asp-for="Settings.AutoSeoOptimize" /> SEO pass</label></div>
+                        <div class="form-group col-md-2"><label><input asp-for="Settings.AutoGenerateImages" /> Images</label></div>
+                        <div class="form-group col-md-2"><label><input asp-for="Settings.AutoPublish" /> Publish (autonomous mode)</label></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- calendar -->
+            <div class="card card-default">
+                <div class="card-header">Calendar</div>
+                <div class="card-body">
+                    <div class="form-row">
+                        <div class="form-group col-md-2"><label>Blog posts / week</label><input asp-for="Settings.BlogPostsPerWeek" class="form-control" /></div>
+                        <div class="form-group col-md-2"><label>News / week</label><input asp-for="Settings.NewsPostsPerWeek" class="form-control" /></div>
+                        <div class="form-group col-md-2"><label>Guides or comparisons / week</label><input asp-for="Settings.BuyingGuidesPerWeek" class="form-control" /></div>
+                        <div class="form-group col-md-3"><label>Publishing days</label><input asp-for="Settings.PublishingDays" class="form-control" placeholder="Mon,Tue,Wed,Thu,Fri" /></div>
+                        <div class="form-group col-md-3"><label>Publishing times (24h)</label><input asp-for="Settings.PublishingTimes" class="form-control" placeholder="09:00,14:00" /></div>
+                        <div class="form-group col-md-4"><label>Time zone</label><select asp-for="Settings.TimeZoneId" asp-items="Model.TimeZones" class="form-control"></select></div>
+                        <div class="form-group col-md-2"><label>Plan ahead (days)</label><input asp-for="Settings.PlanningHorizonDays" class="form-control" /></div>
+                        <div class="form-group col-md-2"><label>Write ahead (hours)</label><input asp-for="Settings.GenerationLeadHours" class="form-control" /></div>
+                        <div class="form-group col-md-2"><label>Min hours between posts</label><input asp-for="Settings.MinHoursBetweenPosts" class="form-control" /></div>
+                        <div class="form-group col-md-2"><label>Min days, same category</label><input asp-for="Settings.MinDaysBetweenSameCategory" class="form-control" /></div>
+                        <div class="form-group col-md-2"><label>Max / category / month</label><input asp-for="Settings.MaxArticlesPerCategoryPerMonth" class="form-control" /></div>
+                        <div class="form-group col-md-5"><label>Priority category ids (comma separated)</label><input asp-for="Settings.PriorityCategoryIds" class="form-control" /></div>
+                        <div class="form-group col-md-5"><label>Excluded category ids (comma separated)</label><input asp-for="Settings.ExcludedCategoryIds" class="form-control" /></div>
+                    </div>
+                    <div class="aics-muted">Categories are read live from the catalog; larger and better-performing categories are chosen more often, priority categories twice as often.</div>
+                </div>
+            </div>
+
+            <!-- quality -->
+            <div class="card card-default">
+                <div class="card-header">Quality gates</div>
+                <div class="card-body">
+                    <div class="form-row">
+                        <div class="form-group col-md-3"><label>Min quality score</label><input asp-for="Settings.MinQualityScore" class="form-control" /></div>
+                        <div class="form-group col-md-3"><label>Min fact-check score</label><input asp-for="Settings.MinFactCheckScore" class="form-control" /></div>
+                        <div class="form-group col-md-3"><label>Min originality score</label><input asp-for="Settings.MinOriginalityScore" class="form-control" /></div>
+                        <div class="form-group col-md-3"><label>Min SEO score</label><input asp-for="Settings.MinSeoScore" class="form-control" /></div>
+                        <div class="form-group col-md-3"><label>Min words (blog/guides)</label><input asp-for="Settings.MinWordCountBlog" class="form-control" /></div>
+                        <div class="form-group col-md-3"><label>Min words (news)</label><input asp-for="Settings.MinWordCountNews" class="form-control" /></div>
+                        <div class="form-group col-md-3"><label>Min verified sources (news)</label><input asp-for="Settings.MinVerifiedSourcesNews" class="form-control" /></div>
+                        <div class="form-group col-md-3"><label>Max news age (days)</label><input asp-for="Settings.MaxNewsAgeDays" class="form-control" /></div>
+                        <div class="form-group col-md-3"><label>Duplicate threshold (0–1)</label><input asp-for="Settings.DuplicateSimilarityThreshold" class="form-control" /></div>
+                        <div class="form-group col-md-3"><label>Max product links / article</label><input asp-for="Settings.MaxProductLinksPerArticle" class="form-control" /></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- publishing -->
+            <div class="card card-default">
+                <div class="card-header">Publishing & editorial</div>
+                <div class="card-body">
+                    <div class="form-row">
+                        <div class="form-group col-md-3"><label>Store</label><select asp-for="Settings.StoreId" asp-items="Model.Stores" class="form-control"></select></div>
+                        <div class="form-group col-md-3"><label>Language</label><select asp-for="Settings.LanguageId" asp-items="Model.Languages" class="form-control"></select></div>
+                        <div class="form-group col-md-3"><label>Author / byline</label><input asp-for="Settings.AuthorName" class="form-control" /></div>
+                        <div class="form-group col-md-3"><label>UTM campaign prefix</label><input asp-for="Settings.UtmCampaignPrefix" class="form-control" /></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col-md-3"><label><input asp-for="Settings.PublishNews" /> Publish news to the News section</label>
+                            @if (!Model.NewsPluginAvailable) { <div class="text-warning aics-muted">The News plugin is not installed.</div> }</div>
+                        <div class="form-group col-md-3"><label><input asp-for="Settings.AllowCommentsOnPosts" /> Allow comments</label></div>
+                        <div class="form-group col-md-3"><label><input asp-for="Settings.EmbedFeaturedImageInBody" /> Featured image at top of post</label></div>
+                        <div class="form-group col-md-3"><label><input asp-for="Settings.ShowProductCardsWidget" /> Product cards under blog posts</label></div>
+                        <div class="form-group col-md-3"><label><input asp-for="Settings.OutputStructuredData" /> Structured data (JSON-LD)</label></div>
+                    </div>
+                    <div class="form-group"><label>AI disclosure (shown at the end of each article; leave empty to hide)</label><textarea asp-for="Settings.DisclosureText" class="form-control" rows="2"></textarea></div>
+                    <div class="form-group"><label>Brand voice</label><textarea asp-for="Settings.BrandVoice" class="form-control" rows="3"></textarea></div>
+                </div>
+            </div>
+
+            <!-- images -->
+            <div class="card card-default">
+                <div class="card-header">Images</div>
+                <div class="card-body">
+                    <div class="form-row">
+                        <div class="form-group col-md-2"><label>Width</label><input asp-for="Settings.ImageWidth" class="form-control" /></div>
+                        <div class="form-group col-md-2"><label>Height</label><input asp-for="Settings.ImageHeight" class="form-control" /></div>
+                        <div class="form-group col-md-2"><label>WebP quality</label><input asp-for="Settings.ImageQuality" class="form-control" /></div>
+                        <div class="form-group col-md-6"><label>Style</label><input asp-for="Settings.ImageStyle" class="form-control" /></div>
+                    </div>
+                    <div class="aics-muted">Generated images never include logos, brand names or product packaging; product photos in the catalog are never changed.</div>
+                </div>
+            </div>
+
+            <!-- google -->
+            <div class="card card-default">
+                <div class="card-header">Google Search Console & Analytics 4 <span class="aics-badge @(Model.GoogleKeySaved ? "ok" : "warn")">@(Model.GoogleKeySaved ? "service account saved" : "not connected")</span></div>
+                <div class="card-body">
+                    <div class="form-row">
+                        <div class="form-group col-md-6"><label>Search Console property</label><input asp-for="Settings.SearchConsoleSiteUrl" class="form-control" placeholder="sc-domain:usa-angel.com or https://usa-angel.com/" /></div>
+                        <div class="form-group col-md-6"><label>GA4 property id</label><input asp-for="Settings.Ga4PropertyId" class="form-control" placeholder="123456789" /></div>
+                    </div>
+                    <div class="form-group">
+                        <label>Service account key (JSON)</label>
+                        <textarea asp-for="GoogleServiceAccountJson" class="form-control" rows="3" style="font-family:monospace;font-size:12px" placeholder="@(Model.GoogleKeySaved ? "(saved; paste a new key to replace it)" : "Paste the JSON key file of a service account")"></textarea>
+                        @if (Model.GoogleKeySaved) { <label class="aics-muted"><input asp-for="ClearGoogleServiceAccountJson" /> remove saved key</label> }
+                        <div class="aics-muted">Add the service account's e-mail as a restricted user in Search Console and as a Viewer in GA4. Read-only access is enough.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- notifications & worker -->
+            <div class="card card-default">
+                <div class="card-header">Notifications & background worker</div>
+                <div class="card-body">
+                    <div class="form-row">
+                        <div class="form-group col-md-6"><label>Notification e-mails (comma separated)</label><input asp-for="Settings.NotificationEmails" class="form-control" /></div>
+                        <div class="form-group col-md-3"><label><input asp-for="Settings.NotifyOnCriticalFailure" /> Critical failures</label></div>
+                        <div class="form-group col-md-3"><label><input asp-for="Settings.NotifyOnPendingReview" /> Articles waiting for review</label></div>
+                        <div class="form-group col-md-3"><label>Poll interval (seconds)</label><input asp-for="Settings.WorkerPollSeconds" class="form-control" /></div>
+                        <div class="form-group col-md-3"><label>Parallel jobs</label><input asp-for="Settings.WorkerConcurrency" class="form-control" /></div>
+                        <div class="form-group col-md-3"><label>Job lease (minutes)</label><input asp-for="Settings.JobLeaseMinutes" class="form-control" /></div>
+                        <div class="form-group col-md-3"><label>Keep logs (days)</label><input asp-for="Settings.LogRetentionDays" class="form-control" /></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mb-3"><button type="submit" class="btn btn-primary"><i class="far fa-floppy-disk"></i> Save</button></div>
+        </div>
+    </section>
+</form>
+
+<section class="content">
+    <div class="container-fluid">
+        <div class="card card-default">
+            <div class="card-header">Test connections</div>
+            <div class="card-body">
+                <form method="post" asp-action="TestProvider" class="d-inline">
+                    <button name="provider" value="@((int)AiProviderType.OpenAi)" class="btn btn-default" disabled="@(!Model.OpenAiKeySaved)">Test OpenAI</button>
+                    <button name="provider" value="@((int)AiProviderType.Gemini)" class="btn btn-default" disabled="@(!Model.GeminiKeySaved)">Test Gemini</button>
+                </form>
+                <span class="aics-muted ml-2">Sends one very small request (a fraction of a cent).</span>
+            </div>
+        </div>
+    </div>
+</section>

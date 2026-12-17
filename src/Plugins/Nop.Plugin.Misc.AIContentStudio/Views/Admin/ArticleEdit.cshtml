@@ -1,0 +1,282 @@
+@model ArticleEditModel
+@{
+    Layout = "_AdminLayout";
+    ViewBag.PageTitle = Model.Title ?? "Article";
+    NopHtml.SetActiveMenuItemSystemName(AiContentStudioDefaults.MenuSystemName + ".Articles");
+    var a = Model.Article;
+    var r = Model.Report;
+    var busy = a.Status == ArticleStatus.Generating;
+    var published = a.Status == ArticleStatus.Published;
+}
+
+<div class="content-header clearfix">
+    <h1 class="float-left">
+        @(Model.Title ?? "(untitled)")
+        <small>@await Html.PartialAsync("~/Plugins/Misc.AIContentStudio/Views/Admin/_StatusBadge.cshtml", a.Status) @a.ContentType · @a.ArticleKind</small>
+        <small><i class="fas fa-arrow-circle-left"></i> <a href="@Url.RouteUrl(AiContentStudioDefaults.Routes.Articles, new { news = a.IsNews })">back to list</a></small>
+    </h1>
+    <div class="float-right">
+        @if (!string.IsNullOrEmpty(Model.LiveUrl))
+        {
+            <a class="btn btn-default" href="@Model.LiveUrl" target="_blank" rel="noopener"><i class="fas fa-up-right-from-square"></i> View live</a>
+        }
+    </div>
+</div>
+
+<section class="content">
+    <div class="container-fluid">
+        @await Html.PartialAsync("~/Plugins/Misc.AIContentStudio/Views/Admin/_StudioNav.cshtml", "Articles")
+
+        @if (busy)
+        {
+            <div class="alert alert-info">This article is being generated in the background. Refresh the page in a minute or two.</div>
+        }
+        @if (!string.IsNullOrEmpty(a.HoldReason))
+        {
+            <div class="alert alert-warning"><strong>Held for review:</strong> @a.HoldReason</div>
+        }
+
+        <div class="row">
+            <div class="col-xl-8">
+                <!-- checks -->
+                <div class="card card-default">
+                    <div class="card-header">
+                        Checks
+                        @if (r != null) { <span class="aics-badge @(r.Passed ? "ok" : "bad")">@(r.Passed ? "Passed" : "Not passed")</span> <span class="aics-muted">@Model.FormatLocal(r.CheckedOnUtc)</span> }
+                    </div>
+                    <div class="card-body">
+                        @if (r == null)
+                        {
+                            <span class="aics-muted">Not checked yet.</span>
+                        }
+                        else
+                        {
+                            <div class="row text-center mb-2">
+                                <div class="col"><div class="aics-muted">Quality</div><div class="aics-stat">@r.QualityScore</div></div>
+                                <div class="col"><div class="aics-muted">Fact-check</div><div class="aics-stat">@r.FactCheckScore</div></div>
+                                <div class="col"><div class="aics-muted">Originality</div><div class="aics-stat">@r.OriginalityScore</div></div>
+                                <div class="col"><div class="aics-muted">SEO</div><div class="aics-stat">@r.SeoScore</div></div>
+                                <div class="col"><div class="aics-muted">Words</div><div class="aics-stat">@r.WordCount</div></div>
+                                <div class="col"><div class="aics-muted">Verified sources</div><div class="aics-stat">@r.VerifiedSources</div></div>
+                            </div>
+                            <div class="aics-muted mb-2">
+                                Closest existing post: @(r.MostSimilarTitle ?? "none") (@((r.MaxSimilarityToExisting * 100).ToString("0"))% overlap) ·
+                                overlap with sources: @((r.MaxSimilarityToSources * 100).ToString("0"))%
+                            </div>
+                            @if (r.Failures.Count > 0)
+                            {
+                                <div class="text-danger"><strong>Must fix</strong><ul>@foreach (var f in r.Failures) { <li>@f</li> }</ul></div>
+                            }
+                            @if (r.Warnings.Count > 0)
+                            {
+                                <div class="text-warning"><strong>Warnings</strong><ul>@foreach (var w in r.Warnings) { <li>@w</li> }</ul></div>
+                            }
+                            @if (r.UnsupportedClaims.Count > 0)
+                            {
+                                <strong>Claims the sources do not support</strong>
+                                <ul>@foreach (var c in r.UnsupportedClaims) { <li>"@c.Claim" <span class="aics-muted">@c.Reason</span></li> }</ul>
+                            }
+                            @if (!string.IsNullOrEmpty(r.EvaluatorSummary)) { <p class="aics-muted">Reviewer: @r.EvaluatorSummary</p> }
+                        }
+                    </div>
+                </div>
+
+                <!-- edit form -->
+                <form method="post" asp-action="ArticleEdit">
+                    <input type="hidden" asp-for="Id" />
+                    <div class="card card-default">
+                        <div class="card-header">Content</div>
+                        <div class="card-body">
+                            <div class="form-group"><label asp-for="Title">Title</label><input asp-for="Title" class="form-control" /></div>
+                            <div class="form-group"><label asp-for="Summary">Summary (used as the blog overview / news short text)</label><textarea asp-for="Summary" class="form-control" rows="2"></textarea></div>
+                            <div class="form-group">
+                                <label asp-for="BodyHtml">Body (HTML)</label>
+                                <textarea asp-for="BodyHtml" class="form-control" rows="22" style="font-family:monospace;font-size:12px"></textarea>
+                                <div class="aics-muted">Product links: <code>[[product:123|link text]]</code>. Citations: <code>[1]</code> refers to source 1 below. Scripts, styles and unsafe markup are removed on save. Never type prices, discounts or stock levels: product cards show live data.</div>
+                            </div>
+                            <div class="form-group"><label asp-for="FaqJson">FAQ (JSON: [{"q":"...","a":"..."}])</label><textarea asp-for="FaqJson" class="form-control" rows="4" style="font-family:monospace;font-size:12px"></textarea></div>
+                            <div class="form-group"><label asp-for="CallToAction">Call to action</label><input asp-for="CallToAction" class="form-control" /></div>
+                        </div>
+                    </div>
+                    <div class="card card-default">
+                        <div class="card-header">SEO & placement</div>
+                        <div class="card-body">
+                            <div class="form-row">
+                                <div class="form-group col-md-6"><label asp-for="MetaTitle">Meta title</label><input asp-for="MetaTitle" class="form-control" maxlength="70" /></div>
+                                <div class="form-group col-md-6"><label asp-for="Slug">URL slug</label><input asp-for="Slug" class="form-control" disabled="@published" />@if (published) { <input type="hidden" asp-for="Slug" /> <div class="aics-muted">The slug of a published post is kept to avoid broken links.</div> }</div>
+                                <div class="form-group col-md-12"><label asp-for="MetaDescription">Meta description</label><textarea asp-for="MetaDescription" class="form-control" rows="2" maxlength="170"></textarea></div>
+                                <div class="form-group col-md-4"><label asp-for="PrimaryKeyword">Primary keyword</label><input asp-for="PrimaryKeyword" class="form-control" /></div>
+                                <div class="form-group col-md-4"><label asp-for="SecondaryKeywords">Secondary keywords</label><input asp-for="SecondaryKeywords" class="form-control" /></div>
+                                <div class="form-group col-md-4"><label asp-for="SearchIntent">Search intent</label><input asp-for="SearchIntent" class="form-control" /></div>
+                                <div class="form-group col-md-4"><label asp-for="Tags">Tags (comma separated)</label><input asp-for="Tags" class="form-control" /></div>
+                                <div class="form-group col-md-4"><label asp-for="CategoryId">Category</label><select asp-for="CategoryId" asp-items="Model.Categories" class="form-control"></select></div>
+                                <div class="form-group col-md-4"><label asp-for="ArticleKind">Kind</label><select asp-for="ArticleKind" asp-items="Html.GetEnumSelectList<ArticleKind>()" class="form-control"></select></div>
+                                <div class="form-group col-md-4"><label asp-for="ScheduledForLocal">Publish at (studio time zone)</label><input asp-for="ScheduledForLocal" type="datetime-local" class="form-control" /></div>
+                                <div class="form-group col-md-4"><label asp-for="RelatedProductIds">Product cards (product ids)</label><input asp-for="RelatedProductIds" class="form-control" /></div>
+                                <div class="form-group col-md-4"><label asp-for="FeaturedImageAlt">Featured image alt text</label><input asp-for="FeaturedImageAlt" class="form-control" /></div>
+                            </div>
+                        </div>
+                    </div>
+                    @if (Model.CanEdit && !busy)
+                    {
+                        <div class="mb-3">
+                            <button type="submit" class="btn btn-primary"><i class="far fa-floppy-disk"></i> Save</button>
+                            @if (published && Model.CanPublish)
+                            {
+                                <button type="submit" name="republish" value="true" class="btn btn-warning">Save and update the live post</button>
+                            }
+                        </div>
+                    }
+                </form>
+
+                <div class="card card-default">
+                    <div class="card-header">Preview (as it will be published)</div>
+                    <div class="card-body aics-preview">@Html.Raw(Model.PreviewHtml)</div>
+                </div>
+            </div>
+
+            <div class="col-xl-4">
+                @if (Model.CanEdit && !busy)
+                {
+                    <div class="card card-default">
+                        <div class="card-header">Decide</div>
+                        <div class="card-body">
+                            <form method="post" asp-action="ArticleAction">
+                                <input type="hidden" name="id" value="@a.Id" />
+                                <div class="form-group"><input name="comment" class="form-control" placeholder="Note for the history (optional)" /></div>
+                                @if (Model.CanPublish && !published)
+                                {
+                                    <div class="form-group">
+                                        <label>Publish at</label>
+                                        <input name="scheduledForLocal" type="datetime-local" class="form-control" value="@Model.ScheduledForLocal" />
+                                    </div>
+                                    <button name="command" value="approve" class="btn btn-success btn-block" disabled="@(!a.PassedValidation)">Approve for the date above</button>
+                                    <button name="command" value="publish" class="btn btn-primary btn-block" disabled="@(!a.PassedValidation)">Publish now</button>
+                                    @if (!a.PassedValidation)
+                                    {
+                                        <button name="command" value="publish-override" class="btn btn-outline-danger btn-block" onclick="return confirm('This article did not pass its checks. Publish it anyway? The override is recorded in the audit log.');">Publish now anyway (override)</button>
+                                    }
+                                }
+                                <button name="command" value="hold" class="btn btn-default btn-block">Hold</button>
+                                <button name="command" value="revalidate" class="btn btn-default btn-block">Re-check (sources and quality)</button>
+                                <button name="command" value="image" class="btn btn-default btn-block">New featured image</button>
+                                @if (published && Model.CanPublish)
+                                {
+                                    <button name="command" value="unpublish" class="btn btn-outline-danger btn-block" onclick="return confirm('Hide this post from the website?');">Unpublish</button>
+                                }
+                                else
+                                {
+                                    <button name="command" value="reject" class="btn btn-outline-danger btn-block" onclick="return confirm('Reject and archive this article?');">Reject</button>
+                                }
+                            </form>
+                        </div>
+                    </div>
+                    <div class="card card-default">
+                        <div class="card-header">Ask the AI to revise</div>
+                        <div class="card-body">
+                            <form method="post" asp-action="ArticleAction">
+                                <input type="hidden" name="id" value="@a.Id" />
+                                <textarea name="instructions" class="form-control mb-2" rows="3" placeholder="e.g. Shorten the introduction and add a section on cleaning and care"></textarea>
+                                <button name="command" value="rewrite" class="btn btn-default btn-block">Revise</button>
+                            </form>
+                        </div>
+                    </div>
+                }
+
+                <div class="card card-default">
+                    <div class="card-header">Featured image</div>
+                    <div class="card-body">
+                        @if (!string.IsNullOrEmpty(Model.FeaturedImageUrl))
+                        {
+                            <img src="@Model.FeaturedImageUrl" alt="@Model.FeaturedImageAlt" style="max-width:100%" />
+                        }
+                        else
+                        {
+                            <span class="aics-muted">No image yet.</span>
+                        }
+                    </div>
+                </div>
+
+                <div class="card card-default">
+                    <div class="card-header">Sources (@Model.Sources.Count)</div>
+                    <div class="card-body p-0">
+                        <table class="table aics-table mb-0">
+                            @for (var i = 0; i < Model.Sources.Count; i++)
+                            {
+                                var s = Model.Sources[i];
+                                <tr>
+                                    <td>[@(i + 1)]</td>
+                                    <td>
+                                        <a href="@s.Url" target="_blank" rel="noopener nofollow">@(s.Title ?? s.Url)</a>
+                                        <div class="aics-muted">@s.Publisher · published @(s.PublishedOnUtc?.ToString("yyyy-MM-dd") ?? "date unknown") · retrieved @s.RetrievedOnUtc.ToString("yyyy-MM-dd")</div>
+                                        <div class="aics-muted">@(s.IsVerified ? "Verified" : "Not verified") · credibility @s.CredibilityScore @(string.IsNullOrEmpty(s.VerificationNote) ? "" : "· " + s.VerificationNote)</div>
+                                    </td>
+                                </tr>
+                            }
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card card-default">
+                    <div class="card-header">Linked products</div>
+                    <div class="card-body p-0">
+                        <table class="table aics-table mb-0">
+                            @foreach (var p in Model.LinkedProducts)
+                            {
+                                <tr><td>#@p.Id</td><td><a href="@p.Url" target="_blank" rel="noopener">@p.Name</a></td></tr>
+                            }
+                            @if (Model.LinkedProducts.Count == 0) { <tr><td class="aics-muted">None.</td></tr> }
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card card-default">
+                    <div class="card-header">Details</div>
+                    <div class="card-body aics-muted">
+                        Created @Model.FormatLocal(a.CreatedOnUtc) · updated @Model.FormatLocal(a.UpdatedOnUtc)<br />
+                        Scheduled @Model.FormatLocal(a.ScheduledForUtc) · published @Model.FormatLocal(a.PublishedOnUtc)<br />
+                        AI: @a.AiProvidersUsed · estimated cost $@a.GenerationCostUsd.ToString("0.00")<br />
+                        @if (a.BlogPostId > 0) { <text>Blog post #@a.BlogPostId</text> }
+                        @if (a.NewsItemId > 0) { <text>News item #@a.NewsItemId</text> }
+                    </div>
+                </div>
+
+                <div class="card card-default">
+                    <div class="card-header">Versions</div>
+                    <div class="card-body p-0">
+                        <table class="table aics-table mb-0">
+                            @foreach (var v in Model.Versions)
+                            {
+                                <tr>
+                                    <td>v@(v.VersionNumber)</td>
+                                    <td>@Model.FormatLocal(v.CreatedOnUtc)<div class="aics-muted">@v.ChangeNote</div></td>
+                                    <td>
+                                        @if (Model.CanEdit && !busy)
+                                        {
+                                            <form method="post" asp-action="ArticleAction" onsubmit="return confirm('Restore this version? The current text is kept as a new version.');">
+                                                <input type="hidden" name="id" value="@a.Id" /><input type="hidden" name="versionId" value="@v.Id" />
+                                                <button name="command" value="restore" class="btn btn-sm btn-default">Restore</button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card card-default">
+                    <div class="card-header">History</div>
+                    <div class="card-body p-0">
+                        <table class="table aics-table mb-0">
+                            @foreach (var h in Model.History)
+                            {
+                                <tr><td>@Model.FormatLocal(h.CreatedOnUtc)</td><td>@h.Action</td><td>@(h.CustomerId == 0 ? "automation" : $"customer #{h.CustomerId}")<div class="aics-muted">@h.Comment</div></td></tr>
+                            }
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

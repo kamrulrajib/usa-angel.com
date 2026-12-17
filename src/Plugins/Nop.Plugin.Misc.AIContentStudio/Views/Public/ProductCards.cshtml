@@ -1,0 +1,12 @@
+@model List<Nop.Web.Models.Catalog.ProductOverviewModel>
+<div class="aics-products product-grid">
+    <div class="title"><strong>Products mentioned in this article</strong></div>
+    <div class="item-grid">
+        @foreach (var product in Model)
+        {
+            <div class="item-box" data-aics-product="@product.Id">
+                @await Html.PartialAsync("_ProductBox", product)
+            </div>
+        }
+    </div>
+</div>

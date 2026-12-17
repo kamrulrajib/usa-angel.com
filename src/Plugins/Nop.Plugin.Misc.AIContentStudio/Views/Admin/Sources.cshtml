@@ -1,0 +1,94 @@
+@model SourcesModel
+@{
+    Layout = "_AdminLayout";
+    ViewBag.PageTitle = "Research sources";
+    NopHtml.SetActiveMenuItemSystemName(AiContentStudioDefaults.MenuSystemName + ".Sources");
+    var trustLevels = Enum.GetValues<FeedTrustLevel>();
+}
+
+<div class="content-header clearfix">
+    <h1 class="float-left">Research sources</h1>
+    <div class="float-right">
+        <form method="post" asp-action="FetchFeedsNow" class="d-inline"><button class="btn btn-default"><i class="fas fa-rotate"></i> Fetch feeds now</button></form>
+    </div>
+</div>
+
+<section class="content">
+    <div class="container-fluid">
+        @await Html.PartialAsync("~/Plugins/Misc.AIContentStudio/Views/Admin/_StudioNav.cshtml", "Sources")
+
+        <div class="alert alert-light">
+            Add RSS/Atom feeds and newsrooms you trust (manufacturers, standards bodies, government agencies, reputable trade press).
+            The studio only reads public pages, respects robots.txt, keeps short excerpts for verification and links to the original; it never republishes full articles.
+            <strong>Official</strong> and <strong>Trusted</strong> sources count toward the verified-source minimum for news; <strong>Blocked</strong> domains are never used, even if a web search returns them.
+        </div>
+
+        <div class="card card-default">
+            <div class="card-header">Feeds and domains</div>
+            <div class="card-body p-0">
+                <table class="table table-bordered aics-table mb-0">
+                    <thead><tr><th>Name</th><th>URL</th><th>Feed?</th><th>Trust</th><th>Category</th><th>News</th><th>Blog</th><th>On</th><th>Last fetched</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var f in Model.Feeds)
+                        {
+                            var fid = "feed-" + f.Id;
+                            <tr>
+                                <td><input form="@fid" name="name" value="@f.Name" class="form-control form-control-sm" /></td>
+                                <td><input form="@fid" name="url" value="@f.Url" class="form-control form-control-sm" /></td>
+                                <td><input form="@fid" type="checkbox" name="isFeed" value="true" checked="@f.IsFeed" /></td>
+                                <td><select form="@fid" name="trustLevel" class="form-control form-control-sm">@foreach (var t in trustLevels) { <option value="@((int)t)" selected="@(f.TrustLevel == t)">@t</option> }</select></td>
+                                <td><select form="@fid" name="categoryId" class="form-control form-control-sm">@foreach (var c in Model.Categories) { <option value="@c.Value" selected="@(c.Value == f.CategoryId.ToString())">@c.Text</option> }</select></td>
+                                <td><input form="@fid" type="checkbox" name="useForNews" value="true" checked="@f.UseForNews" /></td>
+                                <td><input form="@fid" type="checkbox" name="useForBlog" value="true" checked="@f.UseForBlog" /></td>
+                                <td><input form="@fid" type="checkbox" name="enabled" value="true" checked="@f.Enabled" /></td>
+                                <td>@(f.LastFetchedUtc?.ToString("yyyy-MM-dd HH:mm") ?? "never") UTC
+                                    @if (!string.IsNullOrEmpty(f.LastError)) { <div class="text-danger aics-muted">@f.LastError</div> }</td>
+                                <td style="white-space:nowrap">
+                                    <form id="@fid" method="post" asp-action="FeedSave" class="d-inline">
+                                        <input type="hidden" name="id" value="@f.Id" />
+                                        <button class="btn btn-sm btn-primary">Save</button>
+                                        <button class="btn btn-sm btn-default" formaction="@Url.Action("FeedDelete", "AiContentStudio", new { area = "Admin" })" onclick="return confirm('Delete this source?');">Delete</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                        <tr>
+                            <td><input form="feed-new" name="name" class="form-control form-control-sm" placeholder="New source name" /></td>
+                            <td><input form="feed-new" name="url" class="form-control form-control-sm" placeholder="https://..." /></td>
+                            <td><input form="feed-new" type="checkbox" name="isFeed" value="true" checked /></td>
+                            <td><select form="feed-new" name="trustLevel" class="form-control form-control-sm">@foreach (var t in trustLevels) { <option value="@((int)t)" selected="@(t == FeedTrustLevel.Standard)">@t</option> }</select></td>
+                            <td><select form="feed-new" name="categoryId" class="form-control form-control-sm">@foreach (var c in Model.Categories) { <option value="@c.Value">@c.Text</option> }</select></td>
+                            <td><input form="feed-new" type="checkbox" name="useForNews" value="true" checked /></td>
+                            <td><input form="feed-new" type="checkbox" name="useForBlog" value="true" checked /></td>
+                            <td><input form="feed-new" type="checkbox" name="enabled" value="true" checked /></td>
+                            <td></td>
+                            <td><form id="feed-new" method="post" asp-action="FeedSave"><input type="hidden" name="id" value="0" /><button class="btn btn-sm btn-success">Add</button></form></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card card-default">
+            <div class="card-header">Recently collected sources</div>
+            <div class="card-body p-0">
+                <table class="table table-bordered aics-table mb-0">
+                    <thead><tr><th>Title</th><th>Publisher</th><th>Published</th><th>From</th><th>Verified</th><th>Credibility</th></tr></thead>
+                    <tbody>
+                        @foreach (var s in Model.RecentSources)
+                        {
+                            <tr>
+                                <td><a href="@s.Url" target="_blank" rel="noopener nofollow">@(s.Title ?? s.Url)</a></td>
+                                <td>@s.Publisher</td>
+                                <td>@(s.PublishedOnUtc?.ToString("yyyy-MM-dd") ?? "unknown")</td>
+                                <td>@s.SourceType @(Model.FeedNames.TryGetValue(s.SourceFeedId, out var fn) ? "· " + fn : "")</td>
+                                <td>@(s.IsVerified ? "yes" : "no") <span class="aics-muted">@s.VerificationNote</span></td>
+                                <td>@s.CredibilityScore</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
